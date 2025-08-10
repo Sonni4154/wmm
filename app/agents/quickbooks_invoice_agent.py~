@@ -1,0 +1,53 @@
+# app/agents/quickbooks_invoice_agent.py
+import os
+import logging
+from datetime import datetime, timezone
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from .quickbooks_agent import QuickBooksAgent  # assuming you have a base class
+from app.database import SessionLocal, Invoice, Estimate  # adjust imports as needed
+
+log = logging.getLogger(__name__)
+
+class QuickBooksInvoiceAgent(QuickBooksAgent):
+    def __init__(self):
+        super().__init__()
+        self.last_sync: datetime | None = None
+        self.scheduler = AsyncIOScheduler()
+        self.scheduler.add_job(self.sync_invoices_estimates, "interval", minutes=5)
+        self.scheduler.start()
+
+    async def sync_invoices_estimates(self):
+        """Sync invoices and estimates from QuickBooks."""
+        log.info("Starting invoice/estimate sync")
+        qb_client = self.get_qb_client()
+        session = SessionLocal()
+        try:
+            invoices = qb_client.Invoice.all()
+            estimates = qb_client.Estimate.all()
+            for inv in invoices:
+                # upsert logic here
+                db_inv = session.query(Invoice).get(inv.Id)
+                if not db_inv:
+                    db_inv = Invoice(id=inv.Id)
+                db_inv.update_from_qb(inv)
+                session.add(db_inv)
+            for est in estimates:
+                db_est = session.query(Estimate).get(est.Id)
+                if not db_est:
+                    db_est = Estimate(id=est.Id)
+                db_est.update_from_qb(est)
+                session.add(db_est)
+            session.commit()
+            self.last_sync = datetime.now(timezone.utc)
+            log.info("Invoice/estimate sync finished at %s", self.last_sync)
+        except Exception as e:
+            log.exception("Error during invoice/estimate sync: %s", e)
+        finally:
+            session.close()
+
+    def get_status(self):
+        """Return last sync timestamp and counts."""
+        return {
+            "last_sync": self.last_sync.isoformat() if self.last_sync else None,
+            # you could also return counts here
+        }

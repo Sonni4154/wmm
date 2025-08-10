@@ -1,0 +1,49 @@
+# Project Overview
+
+**WeMakeMarin** is a modular, microservice-based FastAPI platform designed to:
+
+1. **Expose local RESTful CRUD APIs** backed by PostgreSQL (via SQLModel).
+2. **Synchronize bi-directionally** with QuickBooks for Customers, Invoices, Estimates.
+3. **Ingest external data** from JotForm (job reports) and Jibble (time tracking).
+4. **Manage calendar & files** through Google Calendar, Drive, Sheets, and Voice.
+5. **Notify** stakeholders via email/SMS using SMTP or Twilio.
+6. **Coordinate** sync tasks via an internal scheduler with retry logic.
+
+Architecturally, each external system is encapsulated in its own **Agent** class, making the codebase highly extensible and testable. FastAPI routers consume these agents to power endpoints and background jobs.
+
+# Roadmap: Current State → Deployment
+
+1. **Environment Setup**
+   - Populate `.env` with credentials.
+   - Verify `DATABASE_URL` and PG role.
+2. **Scaffold & Implement Agents**
+   - Use Codex to generate agent skeletons in `app/agents/`.
+   - Fill in authentication, mapping, and CRUD methods.
+3. **Define SQLModel Schemas & Routers**
+   - Model Customer, Invoice, FormSubmission, TimeEntry, etc.
+   - Create FastAPI `APIRouter` modules under `app/routers/`.
+4. **Integrate Agents into FastAPI**
+   - Mount routers in `app/main.py`.
+   - Add webhook endpoint for QuickBooks and JotForm.
+5. **Scheduler Configuration**
+   - Implement `SyncSchedulerAgent` with APScheduler or Cron.
+   - Wire periodic jobs in FastAPI startup/shutdown events.
+6. **Local Testing**
+   - Run `uvicorn app.main:app --reload`, exercise CRUD and webhook flows.
+   - Use `curl` or Postman; verify PG persistence.
+7. **Dockerization**
+   - Write `Dockerfile` for the service.
+   - Compose `docker-compose.yml` with `db`, `app`, reverse proxy (Traefik).
+8. **CI/CD & Deployment**
+   - Configure GitHub Actions or your CI to build/test/push Docker images.
+   - Set up VPS (23.128.116.11) with Docker, Traefik, environment variables.
+9. **Production Hardening**
+   - Enable HTTPS via Let’s Encrypt (Traefik HTTP-01 challenge).
+   - Configure UFW or firewall rules.
+   - Set up log rotation and monitoring (Prometheus/Grafana or Cloudwatch).
+10. **Go-Live**
+
+- Update DNS to point `api.wemakemarin.com`.
+- Roll out release, perform end-to-end smoke tests.
+
+Once deployed, the platform will run continuously on your VPS as a Docker Compose stack (or systemd service), providing a unified business automation backend for Marin Pest Control. Feel free to use this document as the basis for your next Codex prompts or CI/CD pipeline definitions.
